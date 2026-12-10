@@ -62,10 +62,6 @@ export function useTutorialVariant(): TutorialVariant {
   return variant;
 }
 
-export function tutorialPoster(variant: TutorialVariant) {
-  return TUTORIALS[variant].poster;
-}
-
 function formatTime(seconds: number) {
   const whole = Math.floor(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;

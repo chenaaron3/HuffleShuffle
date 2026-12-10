@@ -90,7 +90,6 @@ describe("onboarding and winner's circle", () => {
 
   it("starts with nothing done for a new player", async () => {
     await expect(player.user.getOnboarding()).resolves.toEqual({
-      hasReserved: false,
       hasPlayed: false,
     });
   });
@@ -101,7 +100,6 @@ describe("onboarding and winner's circle", () => {
       .insert(tournamentRegistrations)
       .values({ tournamentId, userId: PLAYER_ID });
     await expect(player.user.getOnboarding()).resolves.toMatchObject({
-      hasReserved: true,
       hasPlayed: false,
     });
 

@@ -1,4 +1,4 @@
-import { CirclePlay, Lock, Unlock } from "lucide-react";
+import { Lock, Unlock } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Head from "next/head";
 import Link from "next/link";
@@ -168,14 +168,6 @@ export default function LobbyPage() {
             <div className="mb-4 flex items-center justify-between gap-4">
               <h2 className="text-2xl font-semibold">Tournaments</h2>
               <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-[#FFD700] hover:text-white"
-                  onClick={() => setOnboardingView("tutorial")}
-                >
-                  <CirclePlay aria-hidden className="size-4" />
-                  How to play
-                </button>
                 {isDealer ? (
                   <Link
                     href="/dashboard?tab=tournaments"
@@ -201,10 +193,6 @@ export default function LobbyPage() {
               userName={userName}
               userImage={session?.user?.image}
               tournaments={tournamentList ?? []}
-              busy={tournamentBusy}
-              onRegister={(tournamentId) =>
-                registerMutation.mutate({ tournamentId })
-              }
             />
             {tournamentList && tournamentList.length === 0 ? (
               <div className="rounded-lg border border-white/10 bg-zinc-900/50 px-6 py-10 text-center text-zinc-300">

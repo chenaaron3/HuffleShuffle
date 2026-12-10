@@ -1,25 +1,28 @@
+import { useState } from "react";
 import { ContactDialog } from "~/components/lobby/contact-dialog";
-import { GettingStartedCard } from "~/components/lobby/getting-started-card";
 import {
   OnboardingDialog,
   type OnboardingStep,
 } from "~/components/lobby/onboarding-dialog";
+import { OnboardingProgressToast } from "~/components/lobby/onboarding-progress-toast";
 import type { LobbyTournament } from "~/components/lobby/tournament-card";
 import { useOnboardingProgress } from "~/hooks/use-onboarding-progress";
+import { formatTournamentTime } from "~/lib/tournament-schedule";
 import { api } from "~/utils/api";
 
 /** What the lobby can ask this component to show; null = nothing requested. */
 export type OnboardingView = OnboardingStep | "edit-contact";
 
 /**
- * Everything about getting a player set up, in one place: the first-run modal
- * (contact → tutorial → reserve), the getting-started card that follows it,
- * and the contact editor. Render it where the card should sit; the dialogs
- * are portals.
+ * Everything about getting a player set up, in one place: the welcome/contact
+ * modal, the "How to play" modal, the corner progress toast and the contact
+ * editor. Nothing here takes up page space: the dialogs are portals and the
+ * toast is pinned to the viewport.
  *
- * The modal opens by itself only while contact info is missing. After that the
- * lobby opens things through `view` ("How to play", "Contact" in the menu) and
- * the card offers the rest until the player has played a game.
+ * The contact modal opens by itself while contact info is missing, and the
+ * walkthrough follows once it is saved. After that the lobby opens things
+ * through `view` ("Contact" in the menu, the toast's steps), and the toast stays
+ * until the player has played a game.
  */
 export function LobbyOnboarding({
   view,
@@ -29,8 +32,6 @@ export function LobbyOnboarding({
   userName,
   userImage,
   tournaments,
-  busy,
-  onRegister,
 }: {
   view: OnboardingView | null;
   onViewChange: (view: OnboardingView | null) => void;
@@ -38,9 +39,8 @@ export function LobbyOnboarding({
   userId: string;
   userName: string;
   userImage?: string | null;
+  /** The lobby's game list, to show which game the player has reserved. */
   tournaments: LobbyTournament[];
-  busy: boolean;
-  onRegister: (tournamentId: string) => void;
 }) {
   const utils = api.useUtils();
   const { data: contactInfo } = api.contact.get.useQuery(undefined, {
@@ -51,22 +51,37 @@ export function LobbyOnboarding({
     refetchOnWindowFocus: false,
   });
   const progress = useOnboardingProgress(userId || undefined);
+  // Hidden for this visit only; it is back on the next page load.
+  const [toastHidden, setToastHidden] = useState(false);
 
   if (!contactInfo) return null;
 
   const needsContact = contactInfo.contact === null;
-  const isNewPlayer = !isDealer && status?.hasPlayed === false;
   const step: OnboardingStep | null = needsContact
     ? "contact"
     : view === "edit-contact"
       ? null
       : view;
-  const showCard =
-    isNewPlayer &&
+  const showToast =
+    !isDealer &&
+    status?.hasPlayed === false &&
     !needsContact &&
     progress.ready &&
-    !progress.dismissed &&
-    !(progress.tutorialSeen && status?.hasReserved);
+    !toastHidden;
+
+  // First game in the list (soonest) that the player holds a spot in.
+  const reservedGame = tournaments.find((t) =>
+    t.registrations.some((r) => r.userId === userId),
+  );
+  const reservation = reservedGame
+    ? {
+        when: reservedGame.scheduledAt
+          ? formatTournamentTime(reservedGame.scheduledAt)
+          : "today",
+        standby: !reservedGame.registrations.find((r) => r.userId === userId)
+          ?.isSeated,
+      }
+    : null;
 
   const saveContactToCache = (
     contact: NonNullable<typeof contactInfo.contact>,
@@ -77,35 +92,30 @@ export function LobbyOnboarding({
 
   return (
     <>
-      {showCard ? (
-        <GettingStartedCard
+      {showToast ? (
+        <OnboardingProgressToast
           tutorialSeen={progress.tutorialSeen}
-          hasReserved={status?.hasReserved ?? false}
+          reservation={reservation}
+          onViewContact={() => onViewChange("edit-contact")}
           onWatch={() => onViewChange("tutorial")}
-          onReserve={() => onViewChange("reserve")}
-          onDismiss={() => progress.update({ dismissed: true })}
+          onDismiss={() => setToastHidden(true)}
         />
       ) : null}
 
       <OnboardingDialog
         step={step}
         onStepChange={onViewChange}
-        guided={isNewPlayer}
         contactInfo={contactInfo}
         userName={userName}
         userImage={userImage}
         onContactSaved={(contact) => {
-          // Dealers only need the contact step.
+          // New players get the walkthrough next; dealers only need contact.
           onViewChange(isDealer ? null : "tutorial");
           saveContactToCache(contact);
         }}
         onTutorialSeen={() => {
-          if (!progress.tutorialSeen) progress.update({ tutorialSeen: true });
+          if (!progress.tutorialSeen) progress.markTutorialSeen();
         }}
-        tournaments={tournaments}
-        userId={userId}
-        busy={busy}
-        onRegister={onRegister}
       />
 
       <ContactDialog

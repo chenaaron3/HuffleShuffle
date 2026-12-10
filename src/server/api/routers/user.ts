@@ -110,7 +110,6 @@ export const userRouter = createTRPCRouter({
       }),
     ]);
     return {
-      hasReserved: registrations.length > 0,
       // No per-player hand history exists, so "played" means: sitting at a
       // table now, or registered for a game that has started.
       hasPlayed:
