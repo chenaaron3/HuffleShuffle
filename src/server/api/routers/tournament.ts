@@ -1,7 +1,8 @@
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { resolvePreferredContact } from "~/lib/contact";
 import { nextOccurrence } from "~/lib/tournament-schedule";
+import { isBot } from "~/server/api/bots/constants";
 import {
   cancelTournament,
   isPending,
@@ -14,6 +15,10 @@ import {
   publicProcedure,
 } from "~/server/api/trpc";
 import {
+  games,
+  ledgerAccounts,
+  ledgerEntries,
+  ledgerTransactions,
   MAX_SEATS_PER_TABLE,
   tournamentRegistrations,
   tournaments,
@@ -31,13 +36,15 @@ const seriesInput = z.object({
 export const tournamentRouter = createTRPCRouter({
   /**
    * Homepage "Winner's Circle": the latest tournament winners, newest first.
-   * Public, so it only includes players who agreed to promotional features.
+   * Names every finished game's winner and runner-up: the landing page is not
+   * social media, so the social-media consent setting does not apply here.
    */
-  recentWinners: publicProcedure.query(({ ctx }) =>
-    ctx.db
+  recentWinners: publicProcedure.query(async ({ ctx }) => {
+    const winners = await ctx.db
       .select({
         id: tournaments.id,
         game: tournaments.name,
+        scheduledAt: tournaments.scheduledAt,
         endedAt: tournaments.endedAt,
         winner: users.displayName,
         image: users.image,
@@ -45,15 +52,66 @@ export const tournamentRouter = createTRPCRouter({
       .from(tournaments)
       .innerJoin(users, eq(users.id, tournaments.winnerPlayerId))
       .where(
-        and(
-          isNotNull(tournaments.endedAt),
-          isNull(tournaments.cancelledAt),
-          eq(users.socialMediaConsent, true),
-        ),
+        and(isNotNull(tournaments.endedAt), isNull(tournaments.cancelledAt)),
       )
       .orderBy(desc(tournaments.endedAt))
-      .limit(6),
-  ),
+      .limit(20);
+    if (winners.length === 0) return [];
+
+    // Second place comes from the chip ledger: on the hand that ended each
+    // game, everyone but the winner lost their whole stack, so the biggest
+    // loss on that hand belongs to the player who finished second.
+    const seconds = await ctx.db
+      .selectDistinctOn([games.tournamentId], {
+        tournamentId: games.tournamentId,
+        userId: users.id,
+        name: users.displayName,
+        image: users.image,
+      })
+      .from(games)
+      .innerJoin(
+        ledgerTransactions,
+        and(
+          eq(ledgerTransactions.gameId, games.id),
+          eq(ledgerTransactions.type, "SETTLE_HAND"),
+        ),
+      )
+      .innerJoin(
+        ledgerEntries,
+        and(
+          eq(ledgerEntries.transactionId, ledgerTransactions.id),
+          eq(ledgerEntries.side, "debit"),
+        ),
+      )
+      .innerJoin(ledgerAccounts, eq(ledgerAccounts.id, ledgerEntries.accountId))
+      .innerJoin(users, eq(users.id, ledgerAccounts.userId))
+      .where(
+        inArray(
+          games.tournamentId,
+          winners.map((w) => w.id),
+        ),
+      )
+      .orderBy(
+        games.tournamentId,
+        desc(games.createdAt),
+        desc(ledgerEntries.amount),
+      );
+    const secondByGame = new Map(seconds.map((s) => [s.tournamentId, s]));
+
+    return (
+      winners
+        // A game won against a bot is a dealer's test run, not a real result.
+        .filter((w) => !isBot(secondByGame.get(w.id)?.userId))
+        .map((w) => {
+          const second = secondByGame.get(w.id);
+          return {
+            ...w,
+            runnerUp: second?.name ?? null,
+            runnerUpImage: second?.image ?? null,
+          };
+        })
+    );
+  }),
 
   /** Lobby feed: every live (not ended/cancelled) tournament with its queue. */
   list: protectedProcedure.query(async ({ ctx }) => {

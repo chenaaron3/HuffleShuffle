@@ -161,7 +161,7 @@ export function HeroSection({
             <strong className="mr-2 text-landing-gold-bright">02</strong>live dealers
           </motion.span>
           <motion.span variants={heroMetaItemVariants}>
-            <strong className="mr-2 text-landing-gold-bright">03</strong>instant seats
+            <strong className="mr-2 text-landing-gold-bright">03</strong>seat reservations
           </motion.span>
         </motion.div>
       </motion.div>

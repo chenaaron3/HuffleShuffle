@@ -50,8 +50,8 @@ export const valueProps: ValueProp[] = [
     icon: 'dealer',
   },
   {
-    title: 'Instant Seats',
-    description: 'Jump into active tables with one click. No downloads.',
+    title: 'Seat Reservations',
+    description: 'Reserve your seat for an upcoming game. Join with one click, no downloads required.',
     icon: 'seat',
   },
   {
@@ -60,6 +60,10 @@ export const valueProps: ValueProp[] = [
     icon: 'deck',
   },
 ];
+
+/** Cash prizes per game, in dollars, shown in the Winner's Circle. */
+export const winnerPrize = 60;
+export const runnerUpPrize = 20;
 
 export interface CommunityQuote {
   quote: string;
