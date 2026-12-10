@@ -4,14 +4,7 @@ import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState } from "react";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
+import { JoinTableDialog } from "~/components/lobby/join-table-dialog";
 import {
   LobbyOnboarding,
   type OnboardingView,
@@ -21,20 +14,12 @@ import {
   TournamentCard,
   type LobbyTournament,
 } from "~/components/lobby/tournament-card";
-import {
-  MediaConsentField,
-  MediaConsentSummary,
-} from "~/components/media-consent-field";
 import { useIsDealerRole } from "~/hooks/use-table-selectors";
 import { requireAuth } from "~/server/auth/guards";
 import { MAX_SEATS_PER_TABLE } from "~/server/db/schema";
 import { api } from "~/utils/api";
-import { generateRsaKeyPairForTable } from "~/utils/crypto";
 
 import type { GetServerSideProps } from "next";
-
-/** Chips deducted from wallet and seated stack when a player joins from the lobby. */
-const DEFAULT_JOIN_CHIPS = 1000;
 
 export default function LobbyPage() {
   const { data: session } = useSession();
@@ -89,47 +74,12 @@ export default function LobbyPage() {
     },
   });
 
-  const updateDisplayNameMutation = api.user.updateDisplayName.useMutation();
-
   const utils = api.useUtils();
   const [onboardingView, setOnboardingView] = useState<OnboardingView | null>(
     null,
   );
   const userName =
     session?.user?.name?.trim() || session?.user?.displayName || "Player";
-
-  const { data: consent, refetch: refetchConsent } =
-    api.user.getConsent.useQuery(undefined, {
-      enabled: !isDealer,
-      refetchOnWindowFocus: false,
-    });
-  const submitConsentMutation = api.user.submitConsent.useMutation();
-  const [recordingChecked, setRecordingChecked] = useState(false);
-  const [socialMediaChoice, setSocialMediaChoice] = useState<boolean | null>(
-    null,
-  );
-  const needsConsent = consent?.recordingConsent !== true;
-  const consentComplete = recordingChecked && socialMediaChoice !== null;
-  const resetConsentInputs = () => {
-    setRecordingChecked(false);
-    setSocialMediaChoice(null);
-  };
-
-  const openJoinDialog = (tableId: string) => {
-    const defaultName =
-      session?.user?.displayName?.trim() ||
-      (session?.user?.name ?? "").trim() ||
-      "Player";
-    setJoinDisplayName(defaultName);
-    resetConsentInputs();
-    setPendingJoinTableId(tableId);
-  };
-
-  const joinMutation = api.table.join.useMutation();
-
-  // Single flag covering the entire join flow (display name -> keygen -> join
-  // -> navigation) so the dialog doesn't flicker between async steps.
-  const [joinFlowPending, setJoinFlowPending] = useState(false);
 
   const [form, setForm] = useState({
     name: "Table",
@@ -140,7 +90,6 @@ export default function LobbyPage() {
   const [pendingJoinTableId, setPendingJoinTableId] = useState<string | null>(
     null,
   );
-  const [joinDisplayName, setJoinDisplayName] = useState("");
 
   const createTable = (
     <div className="rounded-lg border border-white/10 bg-zinc-900/50 p-4">
@@ -282,7 +231,7 @@ export default function LobbyPage() {
                     onUnregister={() =>
                       unregisterMutation.mutate({ tournamentId: t.id })
                     }
-                    onJoinTable={() => openJoinDialog(t.table.id)}
+                    onJoinTable={() => setPendingJoinTableId(t.table.id)}
                     onGoToTable={() => void router.push(`/table/${t.table.id}`)}
                     onCancel={() => {
                       if (confirm(`Cancel ${t.name}?`)) {
@@ -409,114 +358,18 @@ export default function LobbyPage() {
           ) : null}
         </div>
       </main>
-      <Dialog
-        open={!!pendingJoinTableId}
-        onOpenChange={(open) => {
-          if (!open && !joinFlowPending) setPendingJoinTableId(null);
-        }}
-      >
-        <DialogContent
-          className="mx-4 max-h-[min(90vh,calc(100%-2rem))] overflow-y-auto sm:mx-auto"
-          onPointerDownOutside={(e) => {
-            if (joinFlowPending) e.preventDefault();
-          }}
-          onEscapeKeyDown={(e) => {
-            if (joinFlowPending) e.preventDefault();
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Join table</DialogTitle>
-            <DialogDescription>
-              Your display name is saved to your profile and shown at your seat.
-            </DialogDescription>
-          </DialogHeader>
-          <label className="mt-4 block text-sm text-zinc-300">
-            Display name
-            <input
-              value={joinDisplayName}
-              onChange={(e) => setJoinDisplayName(e.target.value)}
-              className="mt-1 w-full rounded-md border border-white/10 bg-black/50 px-3 py-2 ring-0 outline-none"
-              autoComplete="username"
-              autoFocus
-              maxLength={255}
-              disabled={joinFlowPending}
-            />
-          </label>
-          {needsConsent ? (
-            <MediaConsentField
-              recordingConsent={recordingChecked}
-              onRecordingConsentChange={setRecordingChecked}
-              socialMediaConsent={socialMediaChoice}
-              onSocialMediaConsentChange={setSocialMediaChoice}
-              disabled={joinFlowPending}
-            />
-          ) : consent ? (
-            <MediaConsentSummary
-              recordingConsent={consent.recordingConsent}
-              socialMediaConsent={consent.socialMediaConsent}
-            />
-          ) : null}
-          <div className="mt-6 flex justify-end gap-2">
-            <DialogClose asChild>
-              <button
-                type="button"
-                className="rounded-md px-4 py-2 text-sm text-zinc-300 hover:bg-white/10 disabled:pointer-events-none disabled:opacity-50"
-                disabled={joinFlowPending}
-              >
-                Cancel
-              </button>
-            </DialogClose>
-            <button
-              type="button"
-              className="rounded-md bg-white px-4 py-2 text-sm font-medium text-black hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={
-                joinFlowPending ||
-                !joinDisplayName.trim() ||
-                (needsConsent && !consentComplete)
-              }
-              onClick={async () => {
-                const name = joinDisplayName.trim();
-                if (!name || !pendingJoinTableId) return;
-                setJoinFlowPending(true);
-                try {
-                  if (needsConsent && socialMediaChoice !== null) {
-                    await submitConsentMutation.mutateAsync({
-                      socialMediaConsent: socialMediaChoice,
-                    });
-                  }
-                  await updateDisplayNameMutation.mutateAsync({
-                    displayName: name,
-                  });
-                  const { publicKeyPem } =
-                    await generateRsaKeyPairForTable(pendingJoinTableId);
-                  const { tableId } = await joinMutation.mutateAsync({
-                    tableId: pendingJoinTableId,
-                    buyIn: DEFAULT_JOIN_CHIPS,
-                    userPublicKey: publicKeyPem,
-                  });
-                  // Keep the dialog open (and the flag set) until navigation
-                  // completes so the lobby doesn't flash back into view.
-                  await router.push(`/table/${tableId}`);
-                } catch (err) {
-                  console.error(err);
-                  setJoinFlowPending(false);
-                  void refetchTournaments();
-                  const { data: latestConsent } = await refetchConsent();
-                  if (latestConsent && !latestConsent.recordingConsent) {
-                    resetConsentInputs();
-                    return;
-                  }
-                  alert(
-                    err instanceof Error ? err.message : "Failed to join table",
-                  );
-                }
-              }}
-            >
-              {joinFlowPending ? "Joining…" : "Join"}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {isDealer ? null : (
+        <JoinTableDialog
+          tableId={pendingJoinTableId}
+          defaultName={
+            session?.user?.displayName?.trim() ||
+            (session?.user?.name ?? "").trim() ||
+            "Player"
+          }
+          onClose={() => setPendingJoinTableId(null)}
+          onJoinFailed={() => void refetchTournaments()}
+        />
+      )}
     </>
   );
 }
