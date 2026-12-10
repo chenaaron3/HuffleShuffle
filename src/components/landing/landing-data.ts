@@ -61,6 +61,54 @@ export const valueProps: ValueProp[] = [
   },
 ];
 
+export interface CommunityQuote {
+  quote: string;
+  name: string;
+  /** e.g. "Played 4 games" or "via Instagram" */
+  detail?: string;
+}
+
+/**
+ * Real player quotes for the Community section; the first one is featured.
+ * The section stays hidden while this is empty — only add quotes players
+ * actually gave and agreed to have shown.
+ */
+export const trustpilotUrl = 'https://www.trustpilot.com/review/huffleshuffle.com';
+const trustpilot = 'Trustpilot review';
+
+export const communityQuotes: CommunityQuote[] = [
+  {
+    quote: 'Huffle Shuffle gives you the closest experience to a real live casino tourney style.',
+    name: 'Alex Tran',
+    detail: trustpilot,
+  },
+  {
+    quote: "It's a great live poker site, you can see all your opponents.",
+    name: 'Ryan Hiles',
+    detail: trustpilot,
+  },
+  {
+    quote: 'Huffle shuffle is one of the best online poker experiences out there.',
+    name: 'Damion Richardson',
+    detail: trustpilot,
+  },
+  {
+    quote: 'Understand the potential skepticism around the cash prizes but they are 100% legit.',
+    name: 'Ljsmth',
+    detail: trustpilot,
+  },
+  {
+    quote: 'I like the experience. Always has a good vibes. Very professional.',
+    name: 'alexis pimentel',
+    detail: trustpilot,
+  },
+  {
+    quote: 'the games are exciting and the action is awesome!!',
+    name: 'Jordan',
+    detail: trustpilot,
+  },
+];
+
 export const lobbyTables: LobbyTable[] = [
   {
     id: 'midnight-holdem',

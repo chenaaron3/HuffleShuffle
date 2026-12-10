@@ -7,11 +7,14 @@ import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useDealerButtonJourney } from '~/hooks/use-dealer-button-journey';
+import { CommunitySection } from './community-section';
 import { FinalCtaSection } from './final-cta-section';
 import { HeroSection } from './hero-section';
 import { shuffle1Image, shuffle2Image } from './landing-data';
 import { LandingHeader } from './landing-header';
 import { SiteFooter } from './site-footer';
+import { WhyFreeBand } from './why-free-band';
+import { WinnersCircleSection } from './winners-circle-section';
 
 const FeaturesSection = dynamic(
   () => import('./features-section').then((mod) => mod.FeaturesSection),
@@ -101,9 +104,12 @@ export function LandingPage() {
             reduceMotion={reduceMotion}
             session={session}
           />
+          <CommunitySection reduceMotion={reduceMotion} />
+          <WhyFreeBand />
           <FeaturesSection reduceMotion={reduceMotion} />
           <DemoSection reduceMotion={reduceMotion} />
           <HowItWorksSection reduceMotion={reduceMotion} />
+          <WinnersCircleSection />
         </div>
 
         <svg

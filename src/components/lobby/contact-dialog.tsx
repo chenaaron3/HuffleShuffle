@@ -1,11 +1,5 @@
 import { X } from "lucide-react";
-import {
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useState,
-} from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import {
   Dialog,
   DialogClose,
@@ -100,37 +94,31 @@ export function UserAvatar({
 }
 
 /**
- * Collects how we reach a player. In `required` mode the dialog cannot be
- * dismissed until the player saves; otherwise it is a closable editor.
+ * The contact fields and save button, shared by the contact editor and the
+ * first-run onboarding flow. Mount it fresh each time it is shown: the fields
+ * start from `info` and are not synced afterwards.
  */
-export function ContactDialog({
-  open,
-  onOpenChange,
-  required,
+export function ContactForm({
   info,
   userName,
   userImage,
+  submitLabel,
   onSaved,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  required: boolean;
   info: ContactInfo;
   userName: string;
   userImage?: string | null;
+  submitLabel: string;
   onSaved: (contact: NonNullable<ContactInfo["contact"]>) => void;
 }) {
   const fieldId = useId();
-  const [preferred, setPreferred] = useState<ContactMethod>("phone");
-  const [phone, setPhone] = useState("");
-  const [instagram, setInstagram] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    setPreferred(info.contact?.preferredContact ?? "phone");
-    setPhone(info.contact?.phone ?? "");
-    setInstagram(info.contact?.instagram ? `@${info.contact.instagram}` : "");
-  }, [open, info.contact]);
+  const [preferred, setPreferred] = useState<ContactMethod>(
+    info.contact?.preferredContact ?? "phone",
+  );
+  const [phone, setPhone] = useState(info.contact?.phone ?? "");
+  const [instagram, setInstagram] = useState(
+    info.contact?.instagram ? `@${info.contact.instagram}` : "",
+  );
 
   const saveMutation = api.contact.save.useMutation({ onSuccess: onSaved });
 
@@ -149,172 +137,182 @@ export function ContactDialog({
     });
   };
 
-  const blockDismiss = (e: Event) => {
-    if (required) e.preventDefault();
-  };
-
   const fieldBorder = (method: ContactMethod) =>
     preferred === method ? "border-[#FFD700]/35" : "border-white/10";
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (required && !next) return;
-        if (!next) saveMutation.reset();
-        onOpenChange(next);
-      }}
-    >
-      <DialogContent
-        className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto border-[#FFD700]/10 bg-zinc-950 p-6 shadow-[0_0_60px_rgba(212,175,55,0.12)]"
-        onEscapeKeyDown={blockDismiss}
-        onPointerDownOutside={blockDismiss}
-        onInteractOutside={blockDismiss}
-      >
-        {!required ? (
-          <DialogClose className="absolute top-4 right-4 rounded-md p-1 text-zinc-400 transition hover:bg-white/10 hover:text-white">
-            <X className="size-4" />
-            <span className="sr-only">Close</span>
-          </DialogClose>
-        ) : null}
+    <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+      <div className="flex min-w-0 items-center gap-2.5 text-sm text-zinc-500">
+        <UserAvatar
+          name={userName}
+          image={userImage}
+          className="size-7 text-[11px]"
+        />
+        <span className="min-w-0 break-words">
+          Signed in as{" "}
+          <span className="font-medium text-zinc-200">{userName}</span>
+        </span>
+      </div>
 
-        <DialogHeader className="mb-5 pr-8 text-left">
-          <DialogTitle className="text-xl font-semibold text-white">
-            {required ? "How should we reach you?" : "Contact info"}
-          </DialogTitle>
-          <DialogDescription>
-            {required
-              ? "We’ll use this to onboard you onto the platform."
-              : "Update how we reach you about seats and game days."}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
-          <div className="flex min-w-0 items-center gap-2.5 text-sm text-zinc-500">
-            <UserAvatar
-              name={userName}
-              image={userImage}
-              className="size-7 text-[11px]"
-            />
-            <span className="min-w-0 break-words">
-              Signed in as{" "}
-              <span className="font-medium text-zinc-200">{userName}</span>
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <span
-              id={`${fieldId}-pref`}
-              className="text-sm font-medium text-zinc-200"
-            >
-              Preferred contact
-            </span>
-            <div
-              role="radiogroup"
-              aria-labelledby={`${fieldId}-pref`}
-              className="grid grid-cols-3 gap-1 rounded-[10px] border border-white/10 bg-zinc-900/60 p-1"
-            >
-              {METHODS.map((m) => (
-                <button
-                  key={m.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={preferred === m.value}
-                  onClick={() => setPreferred(m.value)}
-                  disabled={saveMutation.isPending}
-                  className={`rounded-md px-2 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFD700] ${
-                    preferred === m.value
-                      ? "bg-[#FFD700] font-medium text-black"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="h-px bg-white/10" />
-
-          <div className="flex flex-col gap-2">
-            <FieldLabel
-              htmlFor={`${fieldId}-phone`}
-              preferred={preferred === "phone"}
-              note="optional"
-            >
-              Phone number
-            </FieldLabel>
-            <input
-              id={`${fieldId}-phone`}
-              type="tel"
-              autoComplete="tel"
-              inputMode="tel"
-              placeholder="(555) 555-5555"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+      <div className="flex flex-col gap-2">
+        <span
+          id={`${fieldId}-pref`}
+          className="text-sm font-medium text-zinc-200"
+        >
+          Preferred contact
+        </span>
+        <div
+          role="radiogroup"
+          aria-labelledby={`${fieldId}-pref`}
+          className="grid grid-cols-3 gap-1 rounded-[10px] border border-white/10 bg-zinc-900/60 p-1"
+        >
+          {METHODS.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              role="radio"
+              aria-checked={preferred === m.value}
+              onClick={() => setPreferred(m.value)}
               disabled={saveMutation.isPending}
-              className={`${inputClassName} ${fieldBorder("phone")}`}
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <FieldLabel
-              htmlFor={`${fieldId}-instagram`}
-              preferred={preferred === "instagram"}
-              note="optional"
-            >
-              Instagram
-            </FieldLabel>
-            <input
-              id={`${fieldId}-instagram`}
-              type="text"
-              autoComplete="off"
-              autoCapitalize="none"
-              placeholder="@username"
-              value={instagram}
-              onChange={(e) => setInstagram(e.target.value)}
-              disabled={saveMutation.isPending}
-              className={`${inputClassName} ${fieldBorder("instagram")}`}
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <FieldLabel preferred={preferred === "email"} note="from Google">
-              Email
-            </FieldLabel>
-            <div
-              className={`rounded-lg border px-4 py-3 text-sm break-words text-zinc-400 ${
-                preferred === "email"
-                  ? "border-[#FFD700]/35"
-                  : "border-dashed border-white/10"
+              className={`rounded-md px-2 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFD700] ${
+                preferred === m.value
+                  ? "bg-[#FFD700] font-medium text-black"
+                  : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              {info.email}
-            </div>
-          </div>
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-          {saveMutation.error ? (
-            <p role="alert" className="text-sm text-red-400">
-              {saveMutation.error.data?.zodError
-                ? Object.values(saveMutation.error.data.zodError.fieldErrors)
-                    .flat()
-                    .join(" ")
-                : saveMutation.error.message}
-            </p>
-          ) : null}
+      <div className="h-px bg-white/10" />
 
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className={primaryButtonClassName}
-          >
-            {saveMutation.isPending
-              ? "Saving…"
-              : required
-                ? "Save and continue"
-                : "Save"}
-          </button>
-        </form>
+      <div className="flex flex-col gap-2">
+        <FieldLabel
+          htmlFor={`${fieldId}-phone`}
+          preferred={preferred === "phone"}
+          note="optional"
+        >
+          Phone number
+        </FieldLabel>
+        <input
+          id={`${fieldId}-phone`}
+          type="tel"
+          autoComplete="tel"
+          inputMode="tel"
+          placeholder="(555) 555-5555"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          disabled={saveMutation.isPending}
+          className={`${inputClassName} ${fieldBorder("phone")}`}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <FieldLabel
+          htmlFor={`${fieldId}-instagram`}
+          preferred={preferred === "instagram"}
+          note="optional"
+        >
+          Instagram
+        </FieldLabel>
+        <input
+          id={`${fieldId}-instagram`}
+          type="text"
+          autoComplete="off"
+          autoCapitalize="none"
+          placeholder="@username"
+          value={instagram}
+          onChange={(e) => setInstagram(e.target.value)}
+          disabled={saveMutation.isPending}
+          className={`${inputClassName} ${fieldBorder("instagram")}`}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <FieldLabel preferred={preferred === "email"} note="from Google">
+          Email
+        </FieldLabel>
+        <div
+          className={`rounded-lg border px-4 py-3 text-sm break-words text-zinc-400 ${
+            preferred === "email"
+              ? "border-[#FFD700]/35"
+              : "border-dashed border-white/10"
+          }`}
+        >
+          {info.email}
+        </div>
+      </div>
+
+      {saveMutation.error ? (
+        <p role="alert" className="text-sm text-red-400">
+          {saveMutation.error.data?.zodError
+            ? Object.values(saveMutation.error.data.zodError.fieldErrors)
+                .flat()
+                .join(" ")
+            : saveMutation.error.message}
+        </p>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={!canSubmit}
+        className={primaryButtonClassName}
+      >
+        {saveMutation.isPending ? "Saving…" : submitLabel}
+      </button>
+    </form>
+  );
+}
+
+export const dialogContentClassName =
+  "max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto border-[#FFD700]/10 bg-zinc-950 p-6 shadow-[0_0_60px_rgba(212,175,55,0.12)]";
+
+export function DialogCloseButton() {
+  return (
+    <DialogClose className="absolute top-4 right-4 rounded-md p-1 text-zinc-400 transition hover:bg-white/10 hover:text-white">
+      <X className="size-4" />
+      <span className="sr-only">Close</span>
+    </DialogClose>
+  );
+}
+
+/** Closable editor for contact info, opened from the account menu. */
+export function ContactDialog({
+  open,
+  onOpenChange,
+  info,
+  userName,
+  userImage,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  info: ContactInfo;
+  userName: string;
+  userImage?: string | null;
+  onSaved: (contact: NonNullable<ContactInfo["contact"]>) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={dialogContentClassName}>
+        <DialogCloseButton />
+        <DialogHeader className="mb-5 pr-8 text-left">
+          <DialogTitle className="text-xl font-semibold text-white">
+            Contact info
+          </DialogTitle>
+          <DialogDescription>
+            Update how we reach you about seats and game days.
+          </DialogDescription>
+        </DialogHeader>
+        <ContactForm
+          info={info}
+          userName={userName}
+          userImage={userImage}
+          submitLabel="Save"
+          onSaved={onSaved}
+        />
       </DialogContent>
     </Dialog>
   );

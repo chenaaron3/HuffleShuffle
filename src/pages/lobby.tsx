@@ -1,4 +1,4 @@
-import { Lock, Unlock } from "lucide-react";
+import { CirclePlay, Lock, Unlock } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Head from "next/head";
 import Link from "next/link";
@@ -12,7 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { ContactDialog } from "~/components/lobby/contact-dialog";
+import {
+  LobbyOnboarding,
+  type OnboardingView,
+} from "~/components/lobby/lobby-onboarding";
 import { UserMenu } from "~/components/lobby/user-menu";
 import {
   TournamentCard,
@@ -44,7 +47,10 @@ export default function LobbyPage() {
   const { data: tournamentList, refetch: refetchTournaments } =
     api.tournament.list.useQuery(undefined, { refetchInterval: 15_000 });
   const onTournamentChange = {
-    onSuccess: () => void refetchTournaments(),
+    onSuccess: () => {
+      void refetchTournaments();
+      void utils.user.getOnboarding.invalidate();
+    },
     onError: (error: { message: string }) => alert(error.message),
   };
   const registerMutation =
@@ -86,11 +92,9 @@ export default function LobbyPage() {
   const updateDisplayNameMutation = api.user.updateDisplayName.useMutation();
 
   const utils = api.useUtils();
-  const { data: contactInfo } = api.contact.get.useQuery(undefined, {
-    refetchOnWindowFocus: false,
-  });
-  const [editingContact, setEditingContact] = useState(false);
-  const needsContact = contactInfo !== undefined && contactInfo.contact === null;
+  const [onboardingView, setOnboardingView] = useState<OnboardingView | null>(
+    null,
+  );
   const userName =
     session?.user?.name?.trim() || session?.user?.displayName || "Player";
 
@@ -215,6 +219,14 @@ export default function LobbyPage() {
             <div className="mb-4 flex items-center justify-between gap-4">
               <h2 className="text-2xl font-semibold">Tournaments</h2>
               <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-[#FFD700] hover:text-white"
+                  onClick={() => setOnboardingView("tutorial")}
+                >
+                  <CirclePlay aria-hidden className="size-4" />
+                  How to play
+                </button>
                 {isDealer ? (
                   <Link
                     href="/dashboard?tab=tournaments"
@@ -225,13 +237,26 @@ export default function LobbyPage() {
                 ) : null}
                 <UserMenu
                   name={userName}
-                  email={contactInfo?.email ?? session?.user?.email}
+                  email={session?.user?.email}
                   image={session?.user?.image}
-                  contactDisabled={!contactInfo}
-                  onEditContact={() => setEditingContact(true)}
+                  contactDisabled={false}
+                  onEditContact={() => setOnboardingView("edit-contact")}
                 />
               </div>
             </div>
+            <LobbyOnboarding
+              view={onboardingView}
+              onViewChange={setOnboardingView}
+              isDealer={isDealer}
+              userId={session?.user?.id ?? ""}
+              userName={userName}
+              userImage={session?.user?.image}
+              tournaments={tournamentList ?? []}
+              busy={tournamentBusy}
+              onRegister={(tournamentId) =>
+                registerMutation.mutate({ tournamentId })
+              }
+            />
             {tournamentList && tournamentList.length === 0 ? (
               <div className="rounded-lg border border-white/10 bg-zinc-900/50 px-6 py-10 text-center text-zinc-300">
                 <p className="text-lg font-medium text-white">
@@ -384,22 +409,6 @@ export default function LobbyPage() {
           ) : null}
         </div>
       </main>
-      {contactInfo ? (
-        <ContactDialog
-          open={needsContact || editingContact}
-          onOpenChange={setEditingContact}
-          required={needsContact}
-          info={contactInfo}
-          userName={userName}
-          userImage={session?.user?.image}
-          onSaved={(contact) => {
-            setEditingContact(false);
-            utils.contact.get.setData(undefined, (prev) =>
-              prev ? { ...prev, contact } : prev,
-            );
-          }}
-        />
-      ) : null}
       <Dialog
         open={!!pendingJoinTableId}
         onOpenChange={(open) => {

@@ -3,7 +3,12 @@ import { z } from "zod";
 import { getCommittedTableId } from "~/server/api/table/membership";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/db";
-import { users } from "~/server/db/schema";
+import {
+  seats,
+  tournamentRegistrations,
+  tournaments,
+  users,
+} from "~/server/db/schema";
 
 const consentColumns = {
   recordingConsent: true,
@@ -83,4 +88,33 @@ export const userRouter = createTRPCRouter({
         socialMediaConsent: user?.socialMediaConsent ?? null,
       };
     }),
+
+  /**
+   * Drives the lobby's onboarding for players who have not played yet. Derived
+   * from existing data; tutorial/dismissed progress lives in the browser.
+   */
+  getOnboarding: protectedProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+    const [registrations, seat] = await Promise.all([
+      db
+        .select({ startedAt: tournaments.startedAt })
+        .from(tournamentRegistrations)
+        .innerJoin(
+          tournaments,
+          eq(tournaments.id, tournamentRegistrations.tournamentId),
+        )
+        .where(eq(tournamentRegistrations.userId, userId)),
+      db.query.seats.findFirst({
+        where: eq(seats.playerId, userId),
+        columns: { id: true },
+      }),
+    ]);
+    return {
+      hasReserved: registrations.length > 0,
+      // No per-player hand history exists, so "played" means: sitting at a
+      // table now, or registered for a game that has started.
+      hasPlayed:
+        Boolean(seat) || registrations.some((r) => r.startedAt !== null),
+    };
+  }),
 });

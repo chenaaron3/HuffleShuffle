@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { resolvePreferredContact } from "~/lib/contact";
 import { nextOccurrence } from "~/lib/tournament-schedule";
@@ -11,6 +11,7 @@ import {
   createTRPCRouter,
   dealerProcedure,
   protectedProcedure,
+  publicProcedure,
 } from "~/server/api/trpc";
 import {
   MAX_SEATS_PER_TABLE,
@@ -28,6 +29,32 @@ const seriesInput = z.object({
 });
 
 export const tournamentRouter = createTRPCRouter({
+  /**
+   * Homepage "Winner's Circle": the latest tournament winners, newest first.
+   * Public, so it only includes players who agreed to promotional features.
+   */
+  recentWinners: publicProcedure.query(({ ctx }) =>
+    ctx.db
+      .select({
+        id: tournaments.id,
+        game: tournaments.name,
+        endedAt: tournaments.endedAt,
+        winner: users.displayName,
+        image: users.image,
+      })
+      .from(tournaments)
+      .innerJoin(users, eq(users.id, tournaments.winnerPlayerId))
+      .where(
+        and(
+          isNotNull(tournaments.endedAt),
+          isNull(tournaments.cancelledAt),
+          eq(users.socialMediaConsent, true),
+        ),
+      )
+      .orderBy(desc(tournaments.endedAt))
+      .limit(6),
+  ),
+
   /** Lobby feed: every live (not ended/cancelled) tournament with its queue. */
   list: protectedProcedure.query(async ({ ctx }) => {
     const now = new Date();

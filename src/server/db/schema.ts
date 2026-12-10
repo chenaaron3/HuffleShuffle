@@ -52,8 +52,7 @@ export const users = createTable(
     recordingConsentUpdatedAt: d.timestamp({ withTimezone: true }),
     /** Optional social media / promotional feature consent; null = not answered yet. */
     socialMediaConsent: d.boolean(),
-    socialMediaConsentUpdatedAt: d.timestamp({ withTimezone: true }),
-  }),
+    socialMediaConsentUpdatedAt: d.timestamp({ withTimezone: true }),  }),
 );
 
 export const usersRelations = relations(users, ({ many, one }) => ({

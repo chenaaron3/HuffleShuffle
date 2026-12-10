@@ -1,6 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
+import { Gift } from 'lucide-react';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { type RefObject } from 'react';
@@ -136,8 +137,18 @@ export function HeroSection({
           Join a table and play Texas Hold’em streamed live with a live dealer. Simple, fast, and social — from the first
           shuffle to the final river.
         </motion.p>
-        <motion.div className="mt-7 sm:mt-8" variants={heroItemVariants}>
+        <motion.div
+          className="mt-7 flex flex-wrap items-start gap-x-7 gap-y-4 sm:mt-8"
+          variants={heroItemVariants}
+        >
           <SessionCta session={session} />
+          <div className="flex min-h-12 flex-col justify-center gap-1">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-landing-gold-bright">
+              <Gift aria-hidden="true" className="size-3.5" />
+              Free to play
+            </p>
+            <p className="text-sm text-landing-muted">No deposits. No buy-ins.</p>
+          </div>
         </motion.div>
         <motion.div
           className="mt-7 flex flex-wrap gap-x-8 gap-y-3 text-xs uppercase tracking-[0.18em] text-slate-500 sm:mt-8"

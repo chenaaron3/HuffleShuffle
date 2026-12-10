@@ -30,15 +30,12 @@ export function SessionCta({ session }: { session: ReturnType<typeof useSession>
   }
 
   return (
-    <div className="flex flex-col items-start gap-2.5">
-      <Button
-        className="h-14 rounded-2xl bg-landing-gold px-8 text-base font-semibold text-landing-ink shadow-[0_0_40px_rgba(244,201,93,0.35)] transition hover:-translate-y-0.5 hover:bg-landing-gold-bright hover:shadow-[0_0_56px_rgba(244,201,93,0.45)]"
-        onClick={() => void signIn('google', { callbackUrl: '/lobby' })}
-      >
-        Reserve your seat
-        <ArrowUpRight aria-hidden="true" className="size-5" />
-      </Button>
-      <p className="pl-1 text-xs text-white/45">Games every Sunday</p>
-    </div>
+    <Button
+      className="h-14 rounded-2xl bg-landing-gold px-8 text-base font-semibold text-landing-ink shadow-[0_0_40px_rgba(244,201,93,0.35)] transition hover:-translate-y-0.5 hover:bg-landing-gold-bright hover:shadow-[0_0_56px_rgba(244,201,93,0.45)]"
+      onClick={() => void signIn('google', { callbackUrl: '/lobby' })}
+    >
+      Reserve your seat
+      <ArrowUpRight aria-hidden="true" className="size-5" />
+    </Button>
   );
 }
